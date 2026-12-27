@@ -10,8 +10,13 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -29,6 +34,7 @@ import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -153,6 +159,69 @@ public class MainActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         reload();
+        openShortcut(getIntent());
+        offerFreezeReport();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openShortcut(intent);
+    }
+
+    /** A Home screen icon opens its copy. Only copies in our own list are accepted. */
+    private void openShortcut(Intent intent) {
+        String key = intent.getStringExtra("copy");
+        if (key == null) return;
+        intent.removeExtra("copy");
+        for (Copy copy : copies) {
+            if (copy.key().equals(key)) {
+                launch(copy);
+                return;
+            }
+        }
+        Toast.makeText(this, "That copy no longer exists", Toast.LENGTH_LONG).show();
+    }
+
+    private void offerFreezeReport() {
+        long frozen = new File(getFilesDir(), Watchdog.FILE).lastModified();
+        if (frozen <= prefsUi().getLong("freezeSeen", 0)) return;
+        prefsUi().edit().putLong("freezeSeen", frozen).apply();
+        new AlertDialog.Builder(this)
+                .setTitle("Multi Space froze earlier")
+                .setMessage("Share the report so the cause can be found. Check it for private details first.")
+                .setPositiveButton("Share report", (d, w) -> showReport())
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    private SharedPreferences prefsUi() {
+        return getSharedPreferences("ui", MODE_PRIVATE);
+    }
+
+    private void addToHomeScreen(Copy copy) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            Toast.makeText(this, "Needs Android 8 or newer", Toast.LENGTH_LONG).show();
+            return;
+        }
+        ShortcutManager shortcuts = getSystemService(ShortcutManager.class);
+        if (!shortcuts.isRequestPinShortcutSupported()) {
+            Toast.makeText(this, "Your Home screen does not allow this", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Drawable drawable = iconOf(copy.pkg);
+        Bitmap bitmap = Bitmap.createBitmap(dp(48), dp(48), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        drawable.setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
+        drawable.draw(canvas);
+        Intent open = new Intent(this, MainActivity.class)
+                .setAction(Intent.ACTION_VIEW)
+                .putExtra("copy", copy.key());
+        shortcuts.requestPinShortcut(new ShortcutInfo.Builder(this, copy.key())
+                .setShortLabel(copy.name)
+                .setIcon(Icon.createWithBitmap(bitmap))
+                .setIntent(open)
+                .build(), null);
     }
 
     private int dp(int value) {
@@ -364,12 +433,13 @@ public class MainActivity extends Activity {
     }
 
     private void manage(Copy copy) {
-        String[] actions = {"Rename", "Clear data", "Delete copy"};
+        String[] actions = {"Rename", "Add to Home screen", "Clear data", "Delete copy"};
         new AlertDialog.Builder(this)
                 .setTitle(copy.name)
                 .setItems(actions, (d, i) -> {
                     if (i == 0) rename(copy);
-                    else confirm(copy, i == 2);
+                    else if (i == 1) addToHomeScreen(copy);
+                    else confirm(copy, i == 3);
                 })
                 .show();
     }

@@ -6,6 +6,8 @@ import android.content.Context;
 import android.os.Build;
 
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayDeque;
@@ -20,7 +22,7 @@ final class Report {
     }
 
     static String build(Context context) {
-        StringBuilder out = new StringBuilder("Multi Space 0.4\n")
+        StringBuilder out = new StringBuilder("Multi Space 0.5\n")
                 .append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(", Android ").append(Build.VERSION.RELEASE)
                 .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n\nSTEPS\n");
@@ -41,6 +43,15 @@ final class Report {
             } catch (Exception e) {
                 out.append(e).append('\n');
             }
+        }
+        out.append("\nFREEZES\n");
+        File freezes = new File(context.getFilesDir(), Watchdog.FILE);
+        try (BufferedReader in = new BufferedReader(new FileReader(freezes))) {
+            for (String line; (line = in.readLine()) != null && out.length() < 30000; ) {
+                out.append(line).append('\n');
+            }
+        } catch (Exception e) {
+            out.append("none recorded\n");
         }
         out.append("\nLOG (newest last)\n");
         Deque<String> lines = new ArrayDeque<>();

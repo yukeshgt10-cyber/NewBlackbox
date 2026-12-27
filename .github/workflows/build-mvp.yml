@@ -11,7 +11,18 @@ jobs:
           java-version: 21
       - name: Install NDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.13846066"
+      - uses: actions/cache@v4
+        with:
+          path: ~/mvp-debug.keystore
+          key: mvp-debug-keystore
+      - name: Create the signing key once
+        run: |
+          test -f ~/mvp-debug.keystore || keytool -genkeypair -keystore ~/mvp-debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Multi Space debug"
       - run: bash ./gradlew :mvp:assembleDebug
+        env:
+          MVP_KEYSTORE: /home/runner/mvp-debug.keystore
       - uses: actions/upload-artifact@v4
         with:
           name: multispace-apk
