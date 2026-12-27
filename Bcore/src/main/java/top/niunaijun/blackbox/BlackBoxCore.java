@@ -1122,6 +1122,19 @@ public class BlackBoxCore extends ClientConfiguration {
         startActivity(launchIntentForPackage, userId);
         return true;
     }
+    /** Waits up to 10 seconds for the engine's package service. Not for the UI thread. */
+    public boolean waitForEngine() {
+        for (int i = 0; i < 50; i++) {
+            if (getBPackageManager().getService() != null) return true;
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
     public boolean isInstalled(String packageName, int userId) {
         return getBPackageManager().isInstalled(packageName, userId);
     }

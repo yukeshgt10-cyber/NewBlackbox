@@ -325,6 +325,9 @@ public class MainActivity extends Activity {
     private void addCopy(Target target) {
         run("Creating a copy of " + target.label, () -> {
             Report.step("Package " + target.pkg + ", split=" + target.split);
+            if (!BlackBoxCore.get().waitForEngine()) {
+                return "The engine service did not start.";
+            }
             int userId = 0;
             while (prefs.contains(target.pkg + "|" + userId)
                     || BlackBoxCore.get().isInstalled(target.pkg, userId)) {

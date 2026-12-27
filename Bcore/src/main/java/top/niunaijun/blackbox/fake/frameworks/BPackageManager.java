@@ -44,7 +44,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     
     
     private boolean shouldUseFallbackMode() {
-        return transactionThrottler.getFailureCount() >= 2 || !isServiceHealthy();
+        return getService() == null;
     }
 
     
@@ -86,7 +86,7 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
         
         if (shouldUseFallbackMode()) {
             Log.w(TAG, "Using fallback launch intent for " + packageName + " due to service failures");
-            return createFallbackLaunchIntent(packageName);
+            return null;
         }
         
         Intent intentToResolve = new Intent(Intent.ACTION_MAIN);
@@ -515,7 +515,11 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                 }
             }
             
-            return getService().installPackageAsUser(file, option, userId);
+            IBPackageManagerService service = getService();
+            if (service == null) {
+                return new InstallResult().installError("The engine service is not running.");
+            }
+            return service.installPackageAsUser(file, option, userId);
         } catch (RemoteException e) {
             crash(e);
         }
@@ -573,12 +577,6 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     }
 
     public boolean isInstalled(String packageName, int userId) {
-        
-        if (shouldUseFallbackMode()) {
-            Log.w(TAG, "Using fallback isInstalled check for " + packageName + " due to service failures");
-            return isInstalledFallback(packageName);
-        }
-        
         try {
             IBPackageManagerService service = getService();
             if (service != null) {

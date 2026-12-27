@@ -20,7 +20,7 @@ final class Report {
     }
 
     static String build(Context context) {
-        StringBuilder out = new StringBuilder("Multi Space 0.3\n")
+        StringBuilder out = new StringBuilder("Multi Space 0.4\n")
                 .append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(", Android ").append(Build.VERSION.RELEASE)
                 .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n\nSTEPS\n");
