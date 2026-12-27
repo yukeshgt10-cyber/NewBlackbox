@@ -12,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -33,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.system.DaemonService;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 
 /** The list of copies, the "Add copy" button and every error message. */
@@ -342,8 +344,20 @@ public class MainActivity extends Activity {
     }
 
     private void launch(Copy copy) {
+        startEngineService();
         run("Opening " + copy.name, () -> BlackBoxCore.get().launchApk(copy.pkg, copy.userId)
                 ? null : "The engine could not start this app.", null);
+    }
+
+    /** The service stops itself when idle, so start it again while we are on screen. */
+    private void startEngineService() {
+        try {
+            Intent service = new Intent(this, DaemonService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
+            else startService(service);
+        } catch (Exception e) {
+            Report.step("Service did not start: " + e);
+        }
     }
 
     private void manage(Copy copy) {

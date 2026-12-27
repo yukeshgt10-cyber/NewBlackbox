@@ -236,6 +236,13 @@ public class BProcessManagerService implements ISystemService {
         }
     }
 
+    /** True while any cloned app still has a live process. */
+    public boolean hasRunningApps() {
+        synchronized (mPidsSelfLocked) {
+            return !mPidsSelfLocked.isEmpty();
+        }
+    }
+
     public void killPackageAsUser(String packageName, int userId) {
         synchronized (mProcessLock) {
             int buid = BUserHandle.getUid(userId, BPackageManagerService.get().getAppId(packageName));

@@ -7,6 +7,8 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.IBinder;
 import android.util.Log;
 
@@ -20,8 +22,26 @@ public class DaemonService extends Service {
     public static final String TAG = "DaemonService";
     private static final int NOTIFY_ID = BlackBoxCore.getHostPkg().hashCode();
     private static final String CHANNEL_ID = "blackbox_daemon_channel";
-    private static final String CHANNEL_NAME = "BlackBox Daemon Service";
-    private static final String CHANNEL_DESCRIPTION = "Keeps BlackBox core services running";
+    private static final String CHANNEL_NAME = "Multi Space";
+    private static final String CHANNEL_DESCRIPTION = "Shown while app copies are running";
+
+    // Stop the service once no cloned app has had a process for two checks in a row.
+    private static final long IDLE_CHECK_MS = 15000;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private int mIdleChecks;
+
+    private final Runnable mIdleCheck = new Runnable() {
+        @Override
+        public void run() {
+            mIdleChecks = BProcessManagerService.get().hasRunningApps() ? 0 : mIdleChecks + 1;
+            if (mIdleChecks >= 2) {
+                stopForeground(true);
+                stopSelf();
+                return;
+            }
+            mHandler.postDelayed(this, IDLE_CHECK_MS);
+        }
+    };
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -42,6 +62,9 @@ public class DaemonService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         Log.d(TAG, "DaemonService onStartCommand");
+        mIdleChecks = 0;
+        mHandler.removeCallbacks(mIdleCheck);
+        mHandler.postDelayed(mIdleCheck, IDLE_CHECK_MS);
         
         try {
             
@@ -52,23 +75,24 @@ public class DaemonService extends Service {
             if (BuildCompat.isOreo()) {
                 if (!startForegroundService()) {
                     Log.w(TAG, "Failed to start foreground service, falling back to regular service");
-                    return START_STICKY;
+                    return START_NOT_STICKY;
                 }
             }
             
             Log.d(TAG, "DaemonService started successfully");
-            return START_STICKY;
+            return START_NOT_STICKY;
             
         } catch (Exception e) {
             Log.e(TAG, "Error starting DaemonService: " + e.getMessage(), e);
             
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
     }
 
     @Override
     public void onDestroy() {
         Log.d(TAG, "DaemonService onDestroy");
+        mHandler.removeCallbacks(mIdleCheck);
         super.onDestroy();
     }
 
@@ -119,8 +143,8 @@ public class DaemonService extends Service {
     private Notification createNotification() {
         try {
             NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("BlackBox Core")
-                .setContentText("Core services are running")
+                .setContentTitle("Multi Space")
+                .setContentText("App copies are running")
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
