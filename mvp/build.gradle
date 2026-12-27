@@ -1,0 +1,27 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace 'com.yukesh.multispace'
+    compileSdk rootProject.ext.compileSdkVersion
+    ndkVersion = "29.0.13846066"
+
+    defaultConfig {
+        applicationId "com.yukesh.multispace"
+        minSdk rootProject.ext.minSdk
+        // The engine relies on this older target SDK. Do not raise it casually.
+        targetSdk rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+}
+
+dependencies {
+    implementation project(':Bcore')
+}
