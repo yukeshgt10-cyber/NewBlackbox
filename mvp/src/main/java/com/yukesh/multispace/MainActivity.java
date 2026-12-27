@@ -1,5 +1,6 @@
 package com.yukesh.multispace;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
@@ -19,8 +20,11 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.net.Uri;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -161,6 +165,73 @@ public class MainActivity extends Activity {
         reload();
         openShortcut(getIntent());
         offerFreezeReport();
+        requestCopyPermissions();
+    }
+
+    /** Copies can only use what Multi Space itself has been allowed to use. */
+    private void requestCopyPermissions() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
+        List<String> missing = new ArrayList<>();
+        for (String name : new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.CAMERA,
+                Manifest.permission.RECORD_AUDIO}) {
+            if (checkSelfPermission(name) != PackageManager.PERMISSION_GRANTED) missing.add(name);
+        }
+        if (missing.isEmpty()) {
+            nextSetupStep();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Allow access for your copies")
+                .setMessage("Photos and files are needed for uploads, camera and microphone for recording.")
+                .setCancelable(false)
+                .setPositiveButton("Continue", (d, w) ->
+                        requestPermissions(missing.toArray(new String[0]), 1))
+                .setNegativeButton("Not now", null)
+                .show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        for (int result : results) {
+            if (result != PackageManager.PERMISSION_GRANTED) {
+                new AlertDialog.Builder(this)
+                        .setMessage("Some access is still off. Turn it on under Permissions.")
+                        .setPositiveButton("Open settings", (d, w) -> openAppSettings())
+                        .setNegativeButton("Not now", null)
+                        .show();
+                return;
+            }
+        }
+        nextSetupStep();
+    }
+
+    private void nextSetupStep() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
+                && !prefsUi().getBoolean("askedAllFiles", false)) {
+            prefsUi().edit().putBoolean("askedAllFiles", true).apply();
+            new AlertDialog.Builder(this)
+                    .setTitle("All files access")
+                    .setMessage("This lets copies use your normal gallery and files.")
+                    .setPositiveButton("Open settings", (d, w) -> startActivity(new Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("Skip", null)
+                    .show();
+        } else if (!prefsUi().getBoolean("askedBattery", false)) {
+            prefsUi().edit().putBoolean("askedBattery", true).apply();
+            new AlertDialog.Builder(this)
+                    .setTitle("Keep copies running")
+                    .setMessage("Set Battery saver to “No restrictions”. On Xiaomi, also turn on Autostart.")
+                    .setPositiveButton("Open settings", (d, w) -> openAppSettings())
+                    .setNegativeButton("Skip", null)
+                    .show();
+        }
+    }
+
+    private void openAppSettings() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName())));
     }
 
     @Override
